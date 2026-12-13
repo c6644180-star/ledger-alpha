@@ -1,0 +1,82 @@
+import React, { useEffect } from 'react'
+import { AlertTriangle, Trash2, X } from 'lucide-react'
+import { decimal, holdingValue, rupee } from '../utils/format'
+
+/**
+ * Accessible in-app confirmation dialog replacing window.confirm for holding deletion.
+ */
+export function DeleteModal({ holding, deleting, onCancel, onConfirm }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !deleting) onCancel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [deleting, onCancel])
+
+  if (!holding) return null
+
+  return (
+    <div
+      className="modalBackdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-modal-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !deleting) onCancel()
+      }}
+    >
+      <div className="modalCard modalCard--compact">
+        <button
+          type="button"
+          className="iconBtn modalClose"
+          aria-label="Close confirmation"
+          onClick={onCancel}
+          disabled={deleting}
+        >
+          <X size={18} />
+        </button>
+
+        <div className="deleteBadge" aria-hidden="true">
+          <AlertTriangle size={20} />
+        </div>
+        <span className="eyebrow">REMOVE POSITION</span>
+        <h2 id="delete-modal-title">Delete from ledger?</h2>
+        <p className="deleteCopy">
+          This permanently removes <strong>{holding.name}</strong> from your portfolio ledger.
+          This action cannot be undone.
+        </p>
+
+        <div className="deleteMeta">
+          <div>
+            <span>Symbol</span>
+            <code>{holding.symbol}</code>
+          </div>
+          <div>
+            <span>Units</span>
+            <strong>{decimal(holding.units)}</strong>
+          </div>
+          <div>
+            <span>Current value</span>
+            <strong>{rupee(holdingValue(holding))}</strong>
+          </div>
+        </div>
+
+        <div className="modalActions">
+          <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={deleting}>
+            Keep holding
+          </button>
+          <button
+            type="button"
+            className="btn btn--danger"
+            onClick={() => onConfirm(holding.id)}
+            disabled={deleting}
+          >
+            <Trash2 size={15} />
+            <span>{deleting ? 'Removing…' : 'Remove holding'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
