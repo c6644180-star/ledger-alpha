@@ -14,3 +14,13 @@ create policy "own history" on portfolio_history for all using (auth.uid() = use
 create policy "own transactions" on transactions for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path = public as $$ begin insert into public.profiles(id) values (new.id); return new; end; $$;
 create or replace trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
+
+-- Transaction-engine foundation: retain the audit trail if a holding is removed.
+alter table transactions drop constraint if exists transactions_holding_id_fkey;
+alter table transactions
+  add constraint transactions_holding_id_fkey
+  foreign key (holding_id) references holdings(id) on delete set null;
+create index if not exists transactions_user_date_idx
+  on transactions(user_id, transacted_on desc);
+create index if not exists transactions_holding_date_idx
+  on transactions(holding_id, transacted_on asc);
