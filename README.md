@@ -1,25 +1,37 @@
 # Ledger Alpha
-A premium, responsive personal portfolio tracker for Indian stocks and SIP mutual funds. It uses a transaction-first model: each purchase has a date, units, and price/NAV, allowing the dashboard to distinguish capital invested, current value, and profit over time.
+
+A premium, responsive portfolio ledger for Indian stocks and mutual funds. Track opening holdings and record BUY, SELL, SIP instalment and DIVIDEND events. The dashboard calculates weighted-average cost, remaining cost basis, realised profit/loss and unrealised profit/loss. It is a record-keeping and research interface, not a broker or order-execution system.
 
 ## Run locally
 
-1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env.local` and fill in the values.
-3. In Supabase, run [`supabase/schema.sql`](./supabase/schema.sql) in the SQL editor.
-4. In Supabase Authentication, enable Google and X (Twitter) providers. Add your local and production URLs as redirect URLs.
-5. Start: `npm run dev`
+1. Install Node.js 20 or newer.
+2. Install dependencies: `npm install`.
+3. Copy `.env.example` to `.env.local` and add your Supabase project URL and anon key if you want account login and cloud persistence.
+4. In the Supabase SQL editor, run the complete `supabase/schema.sql` file. This creates the required tables and updates the transaction foreign key so deleting a holding does not erase its audit history.
+5. Start the Vite website: `npm run dev`.
+6. Open the local URL printed by Vite (usually `http://localhost:5173`).
 
-Without Supabase configuration the app opens a clearly labelled preview flow using sample data. It does not pretend that this preview has authentication or persistence.
+Without Supabase credentials, the interface can be previewed locally; account login and cloud persistence are unavailable. Local Vite mode does not execute the Vercel `/api` functions, so exchange search and stock quote refresh are available after deployment or when running with the Vercel development runtime.
 
-## Production checklist
+## Tests and production build
 
-- Register Google OAuth and X OAuth credentials for the exact production domain, then enter them in Supabase Auth provider settings.
-- Add the production callback URL shown by Supabase to each OAuth provider.
-- Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_TWELVE_DATA_API_KEY` in the hosting provider’s environment settings.
-- Deploy the built `dist/` directory to any static host (Vercel, Netlify, Cloudflare Pages, etc.). Ensure SPA rewrites route unknown paths to `index.html` if your host requires it.
+- `npm test` — run the transaction-accounting unit tests.
+- `npm run build` — create the production website in `dist/`.
 
-## Market-data behaviour
+## Deploy the website
 
-The **Refresh live prices** action requests NSE quote symbols from Twelve Data and persists a portfolio-history point after a successful refresh. Market-data coverage depends on the selected vendor plan; errors remain visible with a retry control. Mutual fund NAVs are intentionally labelled as delayed/manual until an AMFI-compatible NAV adapter is configured.
+1. Push this repository to GitHub.
+2. In Vercel, import `c6644180-star/ledger-alpha`.
+3. Keep the Vite build settings: build command `npm run build`, output directory `dist`.
+4. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel project environment if cloud accounts are required.
+5. Deploy. Vercel will also host the functions in `api/` for stock search and quote requests.
+6. If using Supabase Auth, add the deployed domain to Supabase's allowed redirect URLs and configure only the sign-in providers you actually use.
 
-For a broker-grade production feed, replace the simple request in `src/main.jsx` with a server-side provider proxy; this prevents exposing a market-data key to the browser and lets you normalize exchange symbols, fund scheme codes, and rate limits. The database schema now includes a `transactions` audit table for buys, sells, dividends, and SIP instalments.
+## Data and accounting notes
+
+- Existing holding quantities and average costs are treated as opening balances. New transactions are applied on top of those balances; this avoids forcing an unsafe historical migration.
+- BUY and SIP add units and fees to cost basis. SELL reduces units at the current weighted-average cost and records realised P/L after charges. DIVIDEND records the cash amount as realised income.
+- Transaction history is retained if a holding is deleted; the instrument link becomes an archived reference.
+- The current quote adapter tries Yahoo Finance NSE and BSE symbols through the server-side `api/quote.js` function. Quote availability and accuracy depend on the upstream source. Verify values against your broker or official exchange/fund statements.
+- Mutual-fund NAV lookup uses MFAPI. Treat quotes as indicative and verify them against official fund-house/AMFI records.
+- Do not put service-role keys or other secrets in `VITE_*` variables. Only the Supabase anon/public key belongs in the browser.
