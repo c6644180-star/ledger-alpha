@@ -401,7 +401,7 @@ nav{
 }
 
 /* Stats cards */
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .stat{
   background:var(--panel);
   border:1px solid var(--line);
@@ -444,6 +444,9 @@ nav{
 /* Ledger table */
 .ledger{margin-top:40px}
 .sectionTitle{display:flex;justify-content:space-between;align-items:end;margin-bottom:14px}
+.ledgerActions{display:flex;gap:10px;flex-wrap:wrap}
+.transactionLedger{margin-top:30px}
+.transactionLedger td{font-size:11px}
 .sectionTitle h2{font:600 31px Fraunces;margin:3px 0 0}
 .add{background:none;border-color:#37424c;color:#c6ccd0}
 
