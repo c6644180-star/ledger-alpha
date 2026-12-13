@@ -4,6 +4,7 @@ import {AreaChart, Area, BarChart, Bar, Cell, PieChart, Pie, ResponsiveContainer
 import {ArrowUpRight, Check, ChevronLeft, CircleAlert, Edit3, LogOut, Plus, RefreshCw, Search, Trash2, X} from 'lucide-react'
 import {configured, supabase} from './supabase'
 import {demoHoldings, funds, stocks} from './data'
+import {calculateLedger} from './ledger'
 import './style.css'
 
 const rupee = n => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(Number(n)||0)
@@ -11,7 +12,7 @@ const decimal = n => new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).fo
 const uid = () => crypto.randomUUID()
 const value = h => Number(h.units)*Number(h.current_price)
 const invested = h => Number(h.units)*Number(h.avg_cost)
-const change = h => (value(h)-invested(h))/invested(h)*100
+const change = h => invested(h) > 0 ? (value(h)-invested(h))/invested(h)*100 : 0
 
 function Count({value: target}) {
   const [shown,setShown]=useState(target)
@@ -140,6 +141,8 @@ function App(){
   const [session,setSession]=useState(null)
   const [screen,setScreen]=useState('login')
   const [holdings,setHoldings]=useState(demoHoldings)
+  const [transactions,setTransactions]=useState([])
+  const ledgerHoldings=calculateLedger(holdings,transactions)
   const [history,setHistory]=useState([])
   const [notice,setNotice]=useState('')
   const [refreshing,setRefreshing]=useState(false)
@@ -156,13 +159,16 @@ function App(){
     if(!session) return
     load()
     async function load(){
-      const [{data:h},{data:p},{data:hist}] = await Promise.all([
+      const [{data:h},{data:p},{data:hist},{data:tx,error:txError}] = await Promise.all([
         supabase.from('holdings').select('*').order('updated_at'),
         supabase.from('profiles').select('setup_complete').single(),
-        supabase.from('portfolio_history').select('*').order('recorded_at').limit(30)
+        supabase.from('portfolio_history').select('*').order('recorded_at',{ascending:false}).limit(30),
+        supabase.from('transactions').select('*').order('transacted_on',{ascending:true})
       ])
       setHoldings(h || [])
-      setHistory(hist || [])
+      setTransactions(tx || [])
+      if(txError) setNotice('Apply the latest Supabase schema to enable transaction history: '+txError.message)
+      setHistory((hist || []).reverse())
       setScreen(p?.setup_complete ? 'dashboard' : 'onboard')
     }
   }, [session])
@@ -198,9 +204,9 @@ function App(){
     setRefreshing(true)
     setNotice('')
     try {
-      const stocksOnly = holdings.filter(h => h.type==='stock' && h.symbol && h.symbol.trim())
-      const fundsWithCode = holdings.filter(h => h.type==='fund' && /^\d+$/.test(String(h.symbol).trim()))
-      const fundsManual = holdings.filter(h => h.type==='fund' && !/^\d+$/.test(String(h.symbol).trim()))
+      const stocksOnly = ledgerHoldings.filter(h => h.type==='stock' && h.symbol && h.symbol.trim())
+      const fundsWithCode = ledgerHoldings.filter(h => h.type==='fund' && /^\d+$/.test(String(h.symbol).trim()))
+      const fundsManual = ledgerHoldings.filter(h => h.type==='fund' && !/^\d+$/.test(String(h.symbol).trim()))
 
       let stockQuotes = [], stockAttempted = 0
       if(stocksOnly.length){
@@ -259,7 +265,9 @@ function App(){
         return h
       })
 
-      await persist(next)
+      const updatedPrices = new Map(next.map(h => [h.id,h.current_price]))
+      const rawNext = holdings.map(h => ({...h,current_price:updatedPrices.get(h.id) ?? h.current_price}))
+      await persist(rawNext)
       await record(next)
 
       const stockFailed = stockAttempted - stockQuotes.length
@@ -298,6 +306,18 @@ function App(){
       ? holdings.map(x => x.id === h.id ? h : x)
       : [...holdings, {...h, id: uid()}]
     await persist(next)
+    setModal(null)
+  }
+
+  const saveTransaction = async transaction => {
+    const payload = {...transaction, user_id: session?.user?.id}
+    if(configured && session){
+      const {data,error}=await supabase.from('transactions').insert(payload).select().single()
+      if(error){setNotice(error.message);return}
+      setTransactions(items=>[...items,data])
+    } else {
+      setTransactions(items=>[...items,{...payload,id:uid(),created_at:new Date().toISOString()}])
+    }
     setModal(null)
   }
 
@@ -340,7 +360,8 @@ function App(){
       <CustomCursor />
       <MusicPlayer src="https://res.cloudinary.com/x1e5dtb1/video/upload/v1787532150/bg-music.mp3"/>
       <Dashboard
-        holdings={holdings}
+        holdings={ledgerHoldings}
+        transactions={transactions}
         history={history}
         notice={notice}
         refreshing={refreshing}
@@ -352,8 +373,12 @@ function App(){
         onEdit={setModal}
         onDelete={remove}
         onAdd={() => setModal({type: 'stock'})}
+        onAddTransaction={() => setModal({type:'transaction'})}
       >
-        {modal && (
+        {modal?.type === 'transaction' && (
+          <TransactionModal holdings={ledgerHoldings} onClose={()=>setModal(null)} onSave={saveTransaction}/>
+        )}
+        {modal && modal.type !== 'transaction' && (
           <HoldingModal
             initial={modal.id ? modal : {...modal, units:'', avg_cost:'', current_price:''}}
             onClose={() => setModal(null)}
@@ -666,7 +691,7 @@ function Onboard({initial, onDone, onBack}){
   )
 }
 
-function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, onEdit, onDelete, onAdd, children}){
+function Dashboard({holdings, transactions, history, notice, refreshing, onRefresh, onLogout, onEdit, onDelete, onAdd, onAddTransaction, children}){
   const [view, setView] = useState('all')
   const shown = view === 'all' ? holdings : holdings.filter(h => h.type === view)
   const total = shown.reduce((s,h) => s + value(h), 0)
@@ -811,7 +836,10 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
             <span className="eyebrow">YOUR HOLDINGS</span>
             <h2>The ledger</h2>
           </div>
-          <button className="add" onClick={onAdd}><Plus/> Add holding</button>
+          <div className="ledgerActions">
+            <button className="add" onClick={onAddTransaction}>＋ Record transaction</button>
+            <button className="add" onClick={onAdd}><Plus/> Add holding</button>
+          </div>
         </div>
 
         <div className="tableWrap">
@@ -858,6 +886,16 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
         </div>
       </section>
 
+      <section className="ledger transactionLedger">
+        <div className="sectionTitle"><div><span className="eyebrow">AUDIT TRAIL</span><h2>Transactions</h2></div></div>
+        <div className="tableWrap"><table>
+          <thead><tr><th>Date</th><th>Instrument</th><th>Type</th><th>Units</th><th>Price / Amount</th><th>Charges</th></tr></thead>
+          <tbody>{transactions.length ? [...transactions].sort((a,b)=>String(b.transacted_on).localeCompare(String(a.transacted_on))).map(tx=>(
+            <tr key={tx.id}><td>{tx.transacted_on}</td><td>{holdings.find(h=>h.id===tx.holding_id)?.symbol || 'Archived holding'}</td><td>{String(tx.transaction_type).toUpperCase()}</td><td>{decimal(tx.units)}</td><td>{rupee(tx.price)}</td><td>{rupee(tx.charges)}</td></tr>
+          )) : <tr><td colSpan="6">No transactions recorded yet. Existing holdings remain as opening balances.</td></tr>}</tbody>
+        </table></div>
+      </section>
+
       {children}
     </main>
   )
@@ -880,6 +918,38 @@ function Panel({title, sub, cls, children}){
       {children}
     </article>
   )
+}
+
+function TransactionModal({holdings,onClose,onSave}){
+  const [holdingId,setHoldingId]=useState(holdings[0]?.id || '')
+  const [type,setType]=useState('buy')
+  const [date,setDate]=useState(new Date().toISOString().slice(0,10))
+  const [units,setUnits]=useState('')
+  const [price,setPrice]=useState('')
+  const [charges,setCharges]=useState('0')
+  const [note,setNote]=useState('')
+  const [error,setError]=useState('')
+  const submit=e=>{
+    e.preventDefault()
+    const selected=holdings.find(h=>h.id===holdingId)
+    if(!selected){setError('Choose a holding first.');return}
+    const qty=type==='dividend'?0:Number(units), amount=Number(price), fee=Number(charges)
+    if(!date || !Number.isFinite(amount) || amount<=0 || !Number.isFinite(fee) || fee<0 || (type!=='dividend' && (!Number.isFinite(qty)||qty<=0))){setError('Enter a valid date, positive price/amount and valid units/charges.');return}
+    if(type==='sell' && qty>selected.units){setError('You cannot sell more units than you currently hold.');return}
+    onSave({holding_id:holdingId,transaction_type:type,transacted_on:date,units:qty,price:amount,charges:fee,note:note.trim()||null})
+  }
+  return <div className="modal"><form onSubmit={submit}>
+    <button type="button" className="close" onClick={onClose}><X/></button>
+    <span className="eyebrow">PORTFOLIO AUDIT TRAIL</span><h2>Record transaction</h2>
+    {!holdings.length ? <p>Add a holding before recording a transaction.</p> : <>
+      <label>Holding<select value={holdingId} onChange={e=>setHoldingId(e.target.value)}>{holdings.map(h=><option key={h.id} value={h.id}>{h.name} ({h.symbol})</option>)}</select></label>
+      <div className="two"><label>Type<select value={type} onChange={e=>setType(e.target.value)}><option value="buy">Buy</option><option value="sell">Sell</option><option value="sip">SIP instalment</option><option value="dividend">Dividend income</option></select></label><label>Date<input type="date" required value={date} onChange={e=>setDate(e.target.value)}/></label></div>
+      {type!=='dividend' && <label>Units<input type="number" min="0.000001" step="any" required value={units} onChange={e=>setUnits(e.target.value)}/></label>}
+      <div className="two"><label>{type==='dividend'?'Dividend amount (₹)':'Price per unit (₹)'}<input type="number" min="0.000001" step="any" required value={price} onChange={e=>setPrice(e.target.value)}/></label><label>Charges (₹)<input type="number" min="0" step="any" value={charges} onChange={e=>setCharges(e.target.value)}/></label></div>
+      <label>Note (optional)<input value={note} onChange={e=>setNote(e.target.value)} maxLength="240"/></label>
+      {error && <p className="notice">{error}</p>}<button className="gold" type="submit">Save transaction <Check/></button>
+    </>}
+  </form></div>
 }
 
 function HoldingModal({initial, onClose, onSave}){
