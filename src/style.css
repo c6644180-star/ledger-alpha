@@ -762,3 +762,54 @@ button:focus-visible,a:focus-visible{
   .google{margin-top:10px}
   .loginTerms{margin-top:10px!important}
 }
+
+
+/* ========== Ledger Alpha professional dashboard polish ========== */
+body{cursor:auto;background:#070b10}
+.cursor-dot,.cursor-ring,.musicToggle{display:none!important}
+.dash{background:#070b10}
+.stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0}
+.stat span{font:500 11px 'DM Mono',monospace;letter-spacing:.8px;color:#b2bdc7;line-height:1.4}
+.stat b{font:600 clamp(18px,1.6vw,23px) 'DM Sans',sans-serif;line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ticker span{font-size:11px}
+.panel p{font-size:11px;color:#aab5bf}
+.recharts-cartesian-axis-tick-value{fill:#aab5bf;font-family:'DM Mono';font-size:11px}
+.recharts-tooltip-wrapper{font-size:12px}
+.legend{font-size:12px}
+.allocation{position:relative;overflow:hidden}
+.allocation .recharts-responsive-container{height:190px!important}
+.donutCenter{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:54%;pointer-events:none;text-align:center}
+.donutCenter strong{font:600 clamp(13px,1.3vw,18px) 'DM Sans',sans-serif;color:#f1f4f5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.donutCenter span{font:9px 'DM Mono',monospace;letter-spacing:.7px;color:#9eabb5;margin-top:4px}
+.allocationLegend{display:flex;gap:8px 14px;align-items:center;justify-content:center;flex-wrap:wrap;max-height:48px;overflow:auto;margin-top:0}
+.allocationLegend span{display:inline-flex;align-items:center;gap:6px;color:#d0d7dc;font:11px 'DM Sans',sans-serif}
+.allocationLegend i{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.allocationLegend b{font-weight:500;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.allocationLegend em{font:11px 'DM Mono',monospace;color:#f0d878;font-style:normal;font-variant-numeric:tabular-nums}
+.panel.returns{height:310px}
+th{font-size:11px;color:#b5c0c9}
+td{font:13px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+td b{font:600 13px 'DM Sans',sans-serif}
+td code{font:11px 'DM Mono',monospace}
+td .price,td.up,td.down{font-variant-numeric:tabular-nums}
+.up{color:#55d6a2!important}
+.down{color:#ff8175!important}
+tbody tr{transition:background .16s ease}
+tbody tr:hover{background:#18212b}
+.rowActions{white-space:nowrap}
+.rowActions button{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:5px;cursor:pointer}
+.rowActions button:hover{background:#222b34;border-color:#465360;transform:none}
+.rowActions svg{width:16px;height:16px}
+.emptyCell{text-align:center!important;padding:30px 18px!important;color:#b7c1ca!important;white-space:normal!important;line-height:1.6!important}
+.refresh:focus-visible,.add:focus-visible,.logout:focus-visible,.viewTabs button:focus-visible,.rowActions button:focus-visible,.gold:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.refresh:disabled{opacity:.65;cursor:wait;transform:none}
+.lastUpdate{font-size:11px!important;color:#b2bdc7!important}
+.hero h1,.stat b,.ticker,.lastUpdate,td{font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+  .allocation .recharts-responsive-container{height:180px!important}
+  .donutCenter{top:46%}
+  .allocationLegend{max-height:52px}
+  .stat span{font-size:10px}
+  th{font-size:10px}
+  td{font-size:13px}
+}

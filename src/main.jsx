@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {AreaChart, Area, BarChart, Bar, Cell, PieChart, Pie, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
+import {AreaChart, Area, BarChart, Bar, Cell, LabelList, PieChart, Pie, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
 import {ArrowUpRight, Check, ChevronLeft, CircleAlert, Edit3, LogOut, Plus, RefreshCw, Search, Trash2, X} from 'lucide-react'
 import {configured, supabase} from './supabase'
 import {demoHoldings, funds, stocks} from './data'
@@ -133,6 +133,7 @@ function App(){
   const [history,setHistory]=useState([])
   const [notice,setNotice]=useState('')
   const [refreshing,setRefreshing]=useState(false)
+  const [lastUpdated,setLastUpdated]=useState(null)
   const [modal,setModal]=useState(null)
 
   useEffect(()=>{
@@ -270,6 +271,7 @@ function App(){
       setNotice(e.message)
     } finally {
       setRefreshing(false)
+      setLastUpdated(new Date())
     }
   }
 
@@ -292,6 +294,7 @@ function App(){
   }
 
   const remove = async id => {
+    if (!window.confirm('Delete this holding from your ledger? This action cannot be undone.')) return
     const next = holdings.filter(h => h.id !== id)
     setHoldings(next)
     if(configured && session) {
@@ -301,16 +304,12 @@ function App(){
 
   if(screen === 'login') return (
     <>
-      <CustomCursor />
-      <MusicPlayer src="https://res.cloudinary.com/x1e5dtb1/video/upload/v1787532150/bg-music.mp3"/>
       <Login onLogin={login} notice={notice}/>
     </>
   )
 
   if(screen === 'onboard') return (
     <>
-      <CustomCursor />
-      <MusicPlayer src="https://res.cloudinary.com/x1e5dtb1/video/upload/v1787532150/bg-music.mp3"/>
       <Onboard
         initial={holdings.filter(h => !h.id.startsWith('d'))}
         onDone={async selected => {
@@ -327,13 +326,12 @@ function App(){
 
   return (
     <>
-      <CustomCursor />
-      <MusicPlayer src="https://res.cloudinary.com/x1e5dtb1/video/upload/v1787532150/bg-music.mp3"/>
       <Dashboard
         holdings={holdings}
         history={history}
         notice={notice}
         refreshing={refreshing}
+        lastUpdated={lastUpdated}
         onRefresh={refresh}
         onLogout={async () => {
           if(configured) await supabase.auth.signOut()
@@ -660,7 +658,7 @@ function Onboard({initial, onDone, onBack}){
   )
 }
 
-function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, onEdit, onDelete, onAdd, children}){
+function Dashboard({holdings, history, notice, refreshing, lastUpdated, onRefresh, onLogout, onEdit, onDelete, onAdd, children}){
   const [view, setView] = useState('all')
   const shown = view === 'all' ? holdings : holdings.filter(h => h.type === view)
   const total = shown.reduce((s,h) => s + value(h), 0)
@@ -677,7 +675,7 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
       ]
   ).map(x => ({
     ...x,
-    date: new Date(x.recorded_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})
+    date: new Date(x.recorded_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})
   }))
 
   const allocation = shown.map(h => ({
@@ -688,13 +686,6 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
 
   return (
     <main className="dash">
-      <BgVideo
-        src={view === 'fund'
-          ? 'https://res.cloudinary.com/x1e5dtb1/video/upload/v1787532652/dark-thorn-knight.3840x2160.mp4'
-          : 'https://res.cloudinary.com/x1e5dtb1/video/upload/v1787531490/dashboard-bg.mp4'
-        }
-      />
-
       <div className="ticker">
         <div className="tickerTrack">
           {[...holdings, ...holdings].map((h,i) => (
@@ -729,9 +720,10 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
           </p>
         </div>
         <div className="heroActions">
-          <button className="refresh" onClick={onRefresh} disabled={refreshing}>
+          <button className="refresh" onClick={onRefresh} disabled={refreshing} aria-live="polite">
             <RefreshCw className={refreshing?'spin':''}/> {refreshing?'Refreshing…':'Refresh live prices'}
           </button>
+          <small className="lastUpdate">{lastUpdated ? `Last updated ${lastUpdated.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}` : 'Prices not refreshed this session'}</small>
           <small>Stocks via market-data API · Fund NAVs auto-refresh if added via AMFI search</small>
         </div>
       </section>
@@ -760,9 +752,9 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
                   <stop offset="1" stopColor="#c9a227" stopOpacity="0"/>
                 </linearGradient>
               </defs>
-              <XAxis dataKey="date"/>
-              <YAxis hide/>
-              <Tooltip formatter={v=>rupee(v)}/>
+              <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={28} tick={{fontSize:11}} />
+              <YAxis hide />
+              <Tooltip formatter={v=>rupee(v)} cursor={{fill:'rgba(255,255,255,0.04)'}} contentStyle={{background:'#0B0F14',border:'1px solid #1f2a36',borderRadius:6,color:'#E6EAF0',fontSize:12}} labelStyle={{color:'#9AA7B5'}} />
               <Area type="monotone" dataKey="value" stroke="#c9a227" strokeWidth={2} fill="url(#goldFill)"/>
             </AreaChart>
           </ResponsiveContainer>
@@ -771,25 +763,27 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
         <Panel title="Allocation" sub="Current value by holding" cls="allocation">
           <ResponsiveContainer>
             <PieChart>
-              <Pie data={allocation} dataKey="value" innerRadius="56%" outerRadius="78%" paddingAngle={3}>
+              <Pie data={allocation} dataKey="value" innerRadius="62%" outerRadius="82%" paddingAngle={3}>
                 {allocation.map((x,i)=><Cell key={i} fill={x.fill}/>)}
               </Pie>
-              <Tooltip formatter={v=>rupee(v)}/>
+              <Tooltip formatter={v=>rupee(v)} cursor={{fill:'rgba(255,255,255,0.04)'}} contentStyle={{background:'#0B0F14',border:'1px solid #1f2a36',borderRadius:6,color:'#E6EAF0',fontSize:12}} labelStyle={{color:'#9AA7B5'}} />
             </PieChart>
           </ResponsiveContainer>
-          <div className="legend">
-            <i/><span>Stocks</span>
-            <i className="teal"/><span>Funds</span>
+          <div className="donutCenter"><strong>{rupee(total)}</strong><span>PORTFOLIO VALUE</span></div>
+          <div className="allocationLegend">
+            {allocation.map((item,i)=><span key={`${item.name}-${i}`}><i style={{background:item.fill}}/><b>{item.name}</b><em>{total ? `${(item.value/total*100).toFixed(1)}%` : '0.0%'}</em></span>)}
           </div>
         </Panel>
 
         <Panel title="Return by holding" sub="Unrealised return percentage" cls="returns">
           <ResponsiveContainer>
             <BarChart data={shown.map(h=>({name:h.symbol, return:change(h)}))}>
-              <XAxis dataKey="name" interval={0} tick={{fontSize:9}}/>
-              <YAxis hide/>
-              <Tooltip formatter={v=>`${Number(v).toFixed(2)}%`}/>
-              <Bar dataKey="return" radius={[3,3,0,0]}>
+              <XAxis dataKey="name" interval="preserveStartEnd" minTickGap={24} tick={{fontSize:11}} />
+              <YAxis hide domain={['auto','auto']} />
+              <ReferenceLine y={0} stroke="#73808c" strokeWidth={1.2} />
+              <Tooltip formatter={v=>`${Number(v).toFixed(2)}%`} cursor={{fill:'rgba(255,255,255,0.04)'}} contentStyle={{background:'#0B0F14',border:'1px solid #1f2a36',borderRadius:6,color:'#E6EAF0',fontSize:12}} labelStyle={{color:'#9AA7B5'}} />
+              <Bar dataKey="return" radius={[3,3,0,0]} minPointSize={3}>
+                <LabelList dataKey="return" position="top" formatter={v=>`${Number(v).toFixed(1)}%`} fill="#dce3e8" fontSize={11} />
                 {shown.map((h,i)=>(
                   <Cell key={i} fill={change(h)>=0?'#3fb68c':'#e2604b'}/>
                 ))}
@@ -822,7 +816,9 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
               </tr>
             </thead>
             <tbody>
-              {shown.map(h => (
+              {shown.length === 0 ? (
+                <tr><td colSpan="7" className="emptyCell">{view === 'fund' ? 'No SIP / fund holdings yet. Add a fund to see its NAV, value and returns here.' : 'No holdings yet. Add your first holding to populate the ledger.'}</td></tr>
+              ) : shown.map(h => (
                 <tr key={h.id}>
                   <td>
                     <b>{h.name}</b>
@@ -842,8 +838,8 @@ function Dashboard({holdings, history, notice, refreshing, onRefresh, onLogout, 
                     {change(h)>=0?'+':''}{change(h).toFixed(2)}%
                   </td>
                   <td className="rowActions">
-                    <button aria-label="Edit" onClick={()=>onEdit(h)}><Edit3/></button>
-                    <button aria-label="Delete" onClick={()=>onDelete(h.id)}><Trash2/></button>
+                    <button type="button" aria-label={`Edit ${h.name}`} title={`Edit ${h.name}`} onClick={()=>onEdit(h)}><Edit3/></button>
+                    <button type="button" aria-label={`Delete ${h.name}`} title={`Delete ${h.name}`} onClick={()=>onDelete(h.id)}><Trash2/></button>
                   </td>
                 </tr>
               ))}
