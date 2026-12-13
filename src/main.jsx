@@ -45,17 +45,7 @@ function MusicPlayer({src}){
   const ref=useRef(null)
   const [on,setOn]=useState(false)
 
-  useEffect(()=>{
-    const tryPlay=()=>{
-      if(ref.current && !on){
-        ref.current.volume = 0.35
-        ref.current.play().then(()=>setOn(true)).catch(()=>{})
-      }
-      document.removeEventListener('click', tryPlay)
-    }
-    document.addEventListener('click', tryPlay)
-    return()=>document.removeEventListener('click', tryPlay)
-  },[on])
+  // Audio starts only when the user presses the Sound button.
 
   const toggle=()=>{
     if(!ref.current) return
@@ -413,11 +403,13 @@ function Login({onLogin, notice}){
         <h1>Every rupee.<br/><em>In its place.</em></h1>
         <p>A personal ledger for the Indian investor who prefers clarity over noise.</p>
 
-        <form onSubmit={handleEmailAuth} style={{marginTop: '28px', width: '340px'}}>
-          <div style={{marginBottom: '12px'}}>
+        <form className="loginForm" onSubmit={handleEmailAuth}>
+          <label className="loginField">
+            <span>Email address</span>
             <input
               type="email"
-              placeholder="Email address"
+              aria-label="Email address"
+              placeholder="you@example.com"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
@@ -431,12 +423,14 @@ function Login({onLogin, notice}){
                 outline: 'none'
               }}
             />
-          </div>
+          </label>
 
-          <div style={{marginBottom: '16px'}}>
+          <label className="loginField">
+            <span>Password</span>
             <input
               type="password"
-              placeholder="Password (min 6 characters)"
+              aria-label="Password"
+              placeholder="At least 6 characters"
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
@@ -451,7 +445,7 @@ function Login({onLogin, notice}){
                 outline: 'none'
               }}
             />
-          </div>
+          </label>
 
           <button
             type="submit"
@@ -508,11 +502,11 @@ function Login({onLogin, notice}){
           <div style={{flex:1, height:'1px', background:'var(--line)'}}></div>
         </div>
 
-        <button className="oauth google" onClick={() => onLogin('google')}>
+        <button type="button" className="oauth google" onClick={() => onLogin('google')}>
           <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google"/>
           <span>Continue with Google</span>
         </button>
-        <button className="oauth x" onClick={() => onLogin('twitter')}>
+        <button type="button" className="oauth x" onClick={() => onLogin('twitter')}>
           <span className="xIcon">𝕏</span>
           <span>Continue with X</span>
         </button>
@@ -523,7 +517,7 @@ function Login({onLogin, notice}){
           </p>
         )}
 
-        <small>By continuing, you agree to manage your own investment records.</small>
+        <small className="loginTerms">By continuing, you agree to manage your own investment records.</small>
       </section>
 
       <div className="loginMark">₹<br/><span>EST. 2026</span></div>
