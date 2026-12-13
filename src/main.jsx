@@ -256,7 +256,7 @@ function App(){
       const map = new Map([...stockQuotes, ...fundQuotes.map(f => [f.id, f.nav])])
       const upgradeMap = new Map(upgrades.map(u => [u.id, u]))
 
-      const next = holdings.map(h => {
+      const next = ledgerHoldings.map(h => {
         if(map.has(h.id)) return {...h, current_price: map.get(h.id)}
         if(upgradeMap.has(h.id)){
           const u = upgradeMap.get(h.id)
@@ -303,7 +303,7 @@ function App(){
 
   const saveHolding = async h => {
     const next = modal?.id
-      ? holdings.map(x => x.id === h.id ? h : x)
+      ? holdings.map(x => x.id === h.id ? (transactions.some(tx=>tx.holding_id===h.id) ? {...h,units:x.units,avg_cost:x.avg_cost} : h) : x)
       : [...holdings, {...h, id: uid()}]
     await persist(next)
     setModal(null)
@@ -696,7 +696,8 @@ function Dashboard({holdings, transactions, history, notice, refreshing, onRefre
   const shown = view === 'all' ? holdings : holdings.filter(h => h.type === view)
   const total = shown.reduce((s,h) => s + value(h), 0)
   const cost = shown.reduce((s,h) => s + invested(h), 0)
-  const gain = total - cost
+  const realised = shown.reduce((sum,h) => sum + Number(h.realised_pnl || 0), 0)
+  const gain = total - cost + realised
   const stocksValue = holdings.filter(h => h.type==='stock').reduce((s,h) => s + value(h), 0)
   const fundsValue = holdings.filter(h => h.type==='fund').reduce((s,h) => s + value(h), 0)
 
@@ -778,6 +779,7 @@ function Dashboard({holdings, transactions, history, notice, refreshing, onRefre
         <Stat label="TOTAL INVESTED" value={rupee(cost)}/>
         <Stat label="STOCKS VALUE" value={rupee(stocksValue)} tone="gold"/>
         <Stat label="SIP / FUND VALUE" value={rupee(fundsValue)} tone="teal"/>
+        <Stat label="REALISED P/L" value={rupee(realised)} tone={realised>=0?'green':'red'}/>
         <Stat label="NET GAIN / LOSS" value={rupee(gain)} tone={gain>=0?'green':'red'}/>
       </section>
 
