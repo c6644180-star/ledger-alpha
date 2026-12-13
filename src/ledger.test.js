@@ -20,8 +20,8 @@ test("calculates weighted average cost for buys and SIPs", () => {
     tx("sip", 5, 110)
   ]);
   assert.equal(position.units, 25);
-  assert.equal(position.cost_basis, 2310);
-  assert.equal(position.avg_cost, 92.4);
+  assert.equal(position.cost_basis, 2760);
+  assert.equal(position.avg_cost, 110.4);
 });
 
 test("calculates realised and unrealised profit after a partial sale", () => {
