@@ -1,0 +1,23 @@
+.tv{min-height:100vh;padding:10px;display:grid;gap:10px;align-content:start;color:#d1d4dc;font-variant-numeric:tabular-nums;background:radial-gradient(700px 500px at 10% 0,#2962ff38,transparent),radial-gradient(600px 500px at 95% 60%,#ab47bc2b,transparent),#0b0e17}
+.tv .glass{background:#ffffff0a;border:1px solid #ffffff17;border-radius:10px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);min-width:0}
+.tv button{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-radius:6px;color:inherit;padding:7px 10px;font:inherit;cursor:pointer}
+.tv button:hover,.tv button[aria-pressed=true]{background:#ffffff14}
+.tv .primary{background:#2962ff;color:#fff}
+.tv svg.lucide{width:15px;height:15px}
+.tv h3,.tv p{margin:0}.tv h3{font-size:13px}.tv small,.tv p,.tv dt{color:#8b8f9c;font-size:12px}
+.tv .gain{color:#26a69a}.tv .loss{color:#ef5350}
+.tv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px}.tv .grow{flex:1}
+.tv-note{padding:10px 12px}
+.tv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.tv-stats div{padding:12px}.tv-stats span{display:block;color:#8b8f9c;font-size:12px}.tv-stats b{font-size:clamp(17px,2.4vw,26px)}
+.tv-grid{display:grid;grid-template-columns:250px minmax(0,1fr) 240px;gap:10px}
+.tv .watch,.tv .side,.tv .chart{padding:12px;display:flex;flex-direction:column;gap:8px}
+.tv .watch{max-height:460px;overflow:auto}
+.tv .watch button{justify-content:space-between;text-align:left;flex-shrink:0}
+.tv .watch span{display:grid;min-width:0}.tv .watch span+span{text-align:right}.tv .watch small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.tv .head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.tv .plot{height:390px}.tv .empty{display:grid;place-items:center;height:100%;text-align:center}
+.tv dl{margin:0 0 12px}.tv dl div,.tv .key{display:flex;justify-content:space-between;gap:8px;padding:4px 0}.tv dd{margin:0}
+.tv .alloc{display:flex;height:8px;border-radius:4px;overflow:hidden}
+.tv .key{justify-content:flex-start}.tv .key i{width:8px;height:8px;border-radius:2px;align-self:center}.tv .key span{margin-left:auto}
+.tv .scroll{overflow-x:auto}.tv table{min-width:720px}.tv th,.tv td{background:none;text-align:right;padding:9px 12px;white-space:nowrap}.tv th:first-child,.tv td:first-child{text-align:left}
+@media(max-width:1000px){.tv-grid{grid-template-columns:1fr}.tv .chart{order:-1}.tv .plot{height:300px}.tv-stats{grid-template-columns:1fr 1fr}}
