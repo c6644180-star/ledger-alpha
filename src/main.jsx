@@ -536,4 +536,26 @@ function HoldingModal({initial, onClose, onSave}){
           </label>
           <label>
             Average cost / NAV
-            <input required min="0" step=
+                        <input required min="0" step="any" type="number" value={h.avg_cost} onChange={e=>change('avg_cost',e.target.value)}/>
+          </label>
+        </div>
+
+        <label>
+          Current price / NAV
+          <small>
+            {h.type==='fund'
+              ? 'Manual NAV — update from your fund statement.'
+              : 'Live refresh can overwrite this.'}
+          </small>
+          <input required min="0" step="any" type="number" value={h.current_price} onChange={e=>change('current_price',e.target.value)}/>
+        </label>
+
+        <button className="gold" type="submit">
+          Save holding <Check/>
+        </button>
+      </form>
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')).render(<App/>)
