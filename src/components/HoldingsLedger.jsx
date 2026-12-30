@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { ArrowDownUp, Edit3, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowDownUp, Edit3, LineChart, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   decimal,
   formatDate,
@@ -13,19 +13,28 @@ import {
 } from '../utils/format'
 
 const SORT_OPTIONS = [
-  { id: 'value-desc', label: 'Value: High → Low' },
-  { id: 'return-desc', label: 'Return %: High → Low' },
-  { id: 'pnl-desc', label: 'P&L ₹: High → Low' },
-  { id: 'invested-desc', label: 'Invested: High → Low' },
-  { id: 'name-asc', label: 'Name: A → Z' },
-  { id: 'date-desc', label: 'Buy Date: Newest' },
+  { id: 'value-desc', label: 'Value: High to low' },
+  { id: 'return-desc', label: 'Return %: High to low' },
+  { id: 'pnl-desc', label: 'P&L: High to low' },
+  { id: 'invested-desc', label: 'Invested: High to low' },
+  { id: 'name-asc', label: 'Name: A to Z' },
+  { id: 'date-desc', label: 'Buy date: Newest' },
 ]
 
 /**
- * Institutional holdings ledger with search, gain/loss filter, multi-column sorting,
- * tabular numerals, summary footer, and dedicated mobile card rendering.
+ * Clean holdings ledger with desktop table, mobile cards, filter/sort,
+ * and one-tap jump to the 50 EMA Chart for any stock.
  */
-export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onAdd, onOpenSetup }) {
+export function HoldingsLedger({
+  shown,
+  total,
+  view,
+  onEdit,
+  onDelete,
+  onAdd,
+  onOpenSetup,
+  onOpenChart,
+}) {
   const [search, setSearch] = useState('')
   const [perfFilter, setPerfFilter] = useState('all')
   const [sortBy, setSortBy] = useState('value-desc')
@@ -79,16 +88,16 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
   }
 
   const getSourceTag = (h) => {
-    if (h.type === 'stock') return 'NSE / BSE'
-    return isAmfiCode(h.symbol) ? 'AMFI NAV' : 'MANUAL NAV'
+    if (h.type === 'stock') return 'Yahoo · NSE/BSE'
+    return isAmfiCode(h.symbol) ? 'AMFI NAV' : 'Manual NAV'
   }
 
   return (
     <section className="ledgerSection" aria-labelledby="ledger-heading">
       <div className="ledgerHeader">
         <div>
-          <span className="eyebrow">PORTFOLIO POSITIONS</span>
-          <h2 id="ledger-heading">Holdings ledger</h2>
+          <span className="kicker">Positions</span>
+          <h2 id="ledger-heading">Holdings</h2>
         </div>
 
         <div className="ledgerToolbar">
@@ -97,7 +106,7 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
             <input
               type="search"
               aria-label="Filter holdings by name or symbol"
-              placeholder="Filter ticker or name…"
+              placeholder="Search ticker…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -105,7 +114,7 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
               <button
                 type="button"
                 className="iconBtn"
-                aria-label="Clear filter"
+                aria-label="Clear search"
                 onClick={() => setSearch('')}
               >
                 <X size={13} />
@@ -113,11 +122,11 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
             )}
           </div>
 
-          <div className="miniTabs" role="group" aria-label="Performance filter">
+          <div className="miniSegmented" role="group" aria-label="Performance filter">
             {[
               ['all', 'All'],
-              ['gainers', 'Gainers'],
-              ['losers', 'Losers'],
+              ['gainers', 'Gains'],
+              ['losers', 'Losses'],
             ].map(([key, label]) => (
               <button
                 key={key}
@@ -141,38 +150,23 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
               ))}
             </select>
           </label>
-
-          <button type="button" className="btn btn--secondary btn--sm" onClick={onAdd}>
-            <Plus size={14} />
-            <span>Add holding</span>
-          </button>
         </div>
       </div>
 
-      {/* Desktop / Tablet Data Table */}
-      <div className="tableWrap desktopLedger">
+      {/* Desktop / Tablet Table */}
+      <div className="glassCard tableWrap desktopLedger">
         <table>
           <thead>
             <tr>
               <th scope="col">
-                <button
-                  type="button"
-                  className="thSort"
-                  onClick={() => setSortBy('name-asc')}
-                >
+                <button type="button" className="thSort" onClick={() => setSortBy('name-asc')}>
                   Instrument
                 </button>
               </th>
               <th scope="col">Buy date</th>
-              <th scope="col" className="num">
-                Units
-              </th>
-              <th scope="col" className="num">
-                Avg cost
-              </th>
-              <th scope="col" className="num">
-                LTP / NAV
-              </th>
+              <th scope="col" className="num">Units</th>
+              <th scope="col" className="num">Avg cost</th>
+              <th scope="col" className="num">LTP / NAV</th>
               <th scope="col" className="num">
                 <button
                   type="button"
@@ -188,7 +182,7 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
                   className="thSort thSort--right"
                   onClick={() => toggleHeaderSort('value-desc', 'value-asc')}
                 >
-                  Current value
+                  Value
                 </button>
               </th>
               <th scope="col" className="num">
@@ -197,12 +191,10 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
                   className="thSort thSort--right"
                   onClick={() => toggleHeaderSort('return-desc', 'return-asc')}
                 >
-                  Unrealized P&amp;L
+                  P&amp;L
                 </button>
               </th>
-              <th scope="col" className="num">
-                Weight
-              </th>
+              <th scope="col" className="num">Weight</th>
               <th scope="col" className="actionsCol">
                 <span className="srOnly">Actions</span>
               </th>
@@ -215,18 +207,18 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
                   <div className="emptyBox">
                     <p>
                       {view === 'fund'
-                        ? 'No SIP or mutual fund holdings yet. Add a fund to track its AMFI NAV and returns.'
+                        ? 'No SIP or mutual fund holdings yet.'
                         : view === 'stock'
-                          ? 'No stock holdings yet. Add an NSE or BSE ticker to begin tracking.'
-                          : 'Your ledger is empty. Add your first stock or mutual fund holding.'}
+                          ? 'No stock holdings yet.'
+                          : 'Your portfolio is empty. Add your first holding to start tracking.'}
                     </p>
                     <div className="emptyActions">
-                      <button type="button" className="btn btn--gold btn--sm" onClick={onAdd}>
+                      <button type="button" className="btn btn--primary btn--sm" onClick={onAdd}>
                         <Plus size={14} /> Add holding
                       </button>
                       {onOpenSetup && (
                         <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenSetup}>
-                          Bulk portfolio setup
+                          Bulk setup
                         </button>
                       )}
                     </div>
@@ -237,7 +229,7 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
               <tr>
                 <td colSpan="10" className="emptyCell">
                   <div className="emptyBox">
-                    <p>No holdings match your current search or filter criteria.</p>
+                    <p>No holdings match your current filter.</p>
                     <button type="button" className="btn btn--secondary btn--sm" onClick={clearFilters}>
                       Clear filters
                     </button>
@@ -257,28 +249,22 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
                       <div className="instrumentCell">
                         <strong>{h.name}</strong>
                         <span className="instrumentMeta">
-                          <code className={h.type}>{h.symbol}</code>
-                          <span className="sourceTag">{getSourceTag(h)}</span>
+                          <code className="symCode">{h.symbol}</code>
+                          <span className="pillTag pillTag--subtle">{getSourceTag(h)}</span>
                         </span>
                       </div>
                     </td>
-                    <td className="dateCell">{formatDate(h.buy_date)}</td>
-                    <td className="num">{decimal(h.units)}</td>
-                    <td className="num">{rupeePrice(h.avg_cost)}</td>
-                    <td className="num">
-                      <span className={`ltpValue ${h.type === 'stock' ? 'pricePulse' : ''}`}>
-                        {rupeePrice(h.current_price)}
-                      </span>
-                    </td>
-                    <td className="num mutedNum">{rupee(inv)}</td>
-                    <td className="num">
-                      <strong className="valStrong">{rupee(val)}</strong>
-                    </td>
-                    <td className="num">
+                    <td className="mutedText tnum">{formatDate(h.buy_date)}</td>
+                    <td className="num tnum">{decimal(h.units)}</td>
+                    <td className="num tnum">{rupeePrice(h.avg_cost)}</td>
+                    <td className="num tnum valStrong">{rupeePrice(h.current_price)}</td>
+                    <td className="num tnum mutedText">{rupee(inv)}</td>
+                    <td className="num tnum valStrong">{rupee(val)}</td>
+                    <td className="num tnum">
                       <div className={`pnlStack ${gain >= 0 ? 'up' : 'down'}`}>
                         <strong>
-                          {gain >= 0 ? '+' : ''}
-                          {rupee(gain)}
+                          {gain >= 0 ? '+' : '-'}
+                          {rupee(Math.abs(gain))}
                         </strong>
                         <span>
                           {pct >= 0 ? '+' : ''}
@@ -286,18 +272,28 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
                         </span>
                       </div>
                     </td>
-                    <td className="num">
+                    <td className="num tnum">
                       <div className="weightCell">
                         <span>{weight.toFixed(1)}%</span>
                         <div className="weightBar" aria-hidden="true">
                           <div
-                            className={h.type === 'stock' ? 'fillOrange' : 'fillAmber'}
+                            className={h.type === 'stock' ? 'fillAccent' : 'fillMuted'}
                             style={{ width: `${Math.min(weight, 100)}%` }}
                           />
                         </div>
                       </div>
                     </td>
                     <td className="rowActions">
+                      {h.type === 'stock' && onOpenChart && (
+                        <button
+                          type="button"
+                          aria-label={`Chart ${h.symbol}`}
+                          title={`Open ${h.symbol} 50 EMA chart`}
+                          onClick={() => onOpenChart(h.symbol)}
+                        >
+                          <LineChart size={15} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label={`Edit ${h.name}`}
@@ -324,24 +320,21 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
           {filtered.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan="5">
-                  <span className="tfootLabel">
-                    Showing {filtered.length} of {shown.length} position
-                    {shown.length === 1 ? '' : 's'}
-                  </span>
+                <td colSpan="5" className="mutedText">
+                  Showing {filtered.length} of {shown.length} position{shown.length === 1 ? '' : 's'}
                 </td>
-                <td className="num">{rupee(filteredInvested)}</td>
-                <td className="num">
+                <td className="num tnum">{rupee(filteredInvested)}</td>
+                <td className="num tnum">
                   <strong>{rupee(filteredValue)}</strong>
                 </td>
-                <td className="num">
+                <td className="num tnum">
                   <strong className={filteredGain >= 0 ? 'up' : 'down'}>
-                    {filteredGain >= 0 ? '+' : ''}
-                    {rupee(filteredGain)} ({filteredPct >= 0 ? '+' : ''}
+                    {filteredGain >= 0 ? '+' : '-'}
+                    {rupee(Math.abs(filteredGain))} ({filteredPct >= 0 ? '+' : ''}
                     {filteredPct.toFixed(2)}%)
                   </strong>
                 </td>
-                <td className="num">
+                <td className="num tnum">
                   {total > 0 ? `${((filteredValue / total) * 100).toFixed(1)}%` : '0.0%'}
                 </td>
                 <td />
@@ -351,17 +344,17 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
         </table>
       </div>
 
-      {/* Dedicated Mobile Cards (<768px) */}
+      {/* Mobile Cards */}
       <div className="mobileLedger">
         {shown.length === 0 ? (
-          <div className="emptyBox mobileEmpty">
+          <div className="glassCard stateBox">
             <p>No holdings in this view yet.</p>
-            <button type="button" className="btn btn--gold btn--sm" onClick={onAdd}>
+            <button type="button" className="btn btn--primary btn--sm" onClick={onAdd}>
               <Plus size={14} /> Add holding
             </button>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="emptyBox mobileEmpty">
+          <div className="glassCard stateBox">
             <p>No holdings match your filters.</p>
             <button type="button" className="btn btn--secondary btn--sm" onClick={clearFilters}>
               Clear filters
@@ -375,31 +368,30 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
             const pct = holdingReturnPct(h)
             const weight = total > 0 ? (val / total) * 100 : 0
             return (
-              <article className="mobileHoldingCard" key={`m-${h.id}`}>
+              <article className="glassCard mobileHoldingCard" key={`m-${h.id}`}>
                 <div className="mobileHoldingCard__top">
                   <div>
                     <strong>{h.name}</strong>
                     <div className="instrumentMeta">
-                      <code className={h.type}>{h.symbol}</code>
-                      <span className="sourceTag">{getSourceTag(h)}</span>
-                      {h.buy_date && <span className="sourceTag">{formatDate(h.buy_date)}</span>}
+                      <code className="symCode">{h.symbol}</code>
+                      <span className="pillTag pillTag--subtle">{getSourceTag(h)}</span>
                     </div>
                   </div>
-                  <div className={`mobileHoldingCard__pnl ${gain >= 0 ? 'up' : 'down'}`}>
+                  <div className={`mobileHoldingCard__pnl tnum ${gain >= 0 ? 'up' : 'down'}`}>
                     <strong>
                       {pct >= 0 ? '+' : ''}
                       {pct.toFixed(2)}%
                     </strong>
                     <span>
-                      {gain >= 0 ? '+' : ''}
-                      {rupee(gain)}
+                      {gain >= 0 ? '+' : '-'}
+                      {rupee(Math.abs(gain))}
                     </span>
                   </div>
                 </div>
 
-                <div className="mobileHoldingCard__grid">
+                <div className="mobileHoldingCard__grid tnum">
                   <div>
-                    <span>Current Value</span>
+                    <span>Value</span>
                     <strong>{rupee(val)}</strong>
                   </div>
                   <div>
@@ -413,17 +405,22 @@ export function HoldingsLedger({ shown, total, cost, view, onEdit, onDelete, onA
                     </strong>
                   </div>
                   <div>
-                    <span>LTP / NAV ({weight.toFixed(1)}%)</span>
+                    <span>LTP ({weight.toFixed(1)}%)</span>
                     <strong>{rupeePrice(h.current_price)}</strong>
                   </div>
                 </div>
 
                 <div className="mobileHoldingCard__actions">
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--xs"
-                    onClick={() => onEdit(h)}
-                  >
+                  {h.type === 'stock' && onOpenChart && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--xs"
+                      onClick={() => onOpenChart(h.symbol)}
+                    >
+                      <LineChart size={13} /> Chart
+                    </button>
+                  )}
+                  <button type="button" className="btn btn--ghost btn--xs" onClick={() => onEdit(h)}>
                     <Edit3 size={13} /> Edit
                   </button>
                   <button

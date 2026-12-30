@@ -23,7 +23,6 @@ export const rupee = (n) => inrWhole.format(Number(n) || 0)
 
 export const rupeePrice = (n) => {
   const val = Number(n) || 0
-  if (Math.abs(val) < 1000 && val % 1 !== 0) return inrExact.format(val)
   if (val % 1 !== 0) return inrExact.format(val)
   return inrWhole.format(val)
 }
@@ -77,7 +76,9 @@ export const formatShortDate = (dateStr) => {
 
 export const formatTime = (date) => {
   if (!date) return ''
-  return date.toLocaleTimeString('en-IN', {
+  const d = date instanceof Date ? date : new Date(date)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
   })
@@ -85,22 +86,23 @@ export const formatTime = (date) => {
 
 export const isAmfiCode = (symbol) => /^\d+$/.test(String(symbol || '').trim())
 
+// Restraint palette: single accent (#2962FF blue shades) + calm slate neutrals
 export const STOCK_PALETTE = [
-  '#f97316',
-  '#fb923c',
-  '#ea580c',
-  '#fdba74',
-  '#c2410c',
-  '#ff8a3d',
+  '#2962FF',
+  '#4F7DFF',
+  '#1D4ED8',
+  '#6B92FF',
+  '#3B82F6',
+  '#1E40AF',
 ]
 
 export const FUND_PALETTE = [
-  '#f59e0b',
-  '#fbbf24',
-  '#d97706',
-  '#cbd5e1',
-  '#94a3b8',
-  '#fcd34d',
+  '#94A3B8',
+  '#64748B',
+  '#CBD5E1',
+  '#475569',
+  '#A1A9B8',
+  '#334155',
 ]
 
 export function getSliceColor(holding, stockIdx, fundIdx) {

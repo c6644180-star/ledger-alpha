@@ -1,13 +1,14 @@
 import React, { useState } from 'react'
-import { ArrowRight, CircleAlert, Eye, EyeOff, Lock, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react'
+import { ArrowRight, CircleAlert, Eye, EyeOff } from 'lucide-react'
 import { configured, supabase } from '../supabase'
 import { BrandMark } from './BrandMark'
 
 /**
- * Institutional authentication view preserving Supabase Email, Google, and X OAuth flows,
- * plus an explicit read-only/in-memory sample preview entry.
+ * Dramatic hyper-real 8K space login stage pairing an open celestial hero
+ * (compact Schwarzschild GR black hole + 3D atmospheric exoplanet) with a
+ * sleek frosted-glass sign-in terminal.
  */
-export function LoginView({ onLogin, onPreview, notice }) {
+export function LoginView({ onLogin, onPreview, notice, telemetry }) {
   const [mode, setMode] = useState('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -17,14 +18,18 @@ export function LoginView({ onLogin, onPreview, notice }) {
 
   const handleEmailAuth = async (e) => {
     e.preventDefault()
-    if (!email || !password) {
-      setLocalNotice({ tone: 'error', text: 'Please enter both email and password.' })
+    if (!email.trim() || !password) {
+      setLocalNotice({ tone: 'error', text: 'Enter both your email and password.' })
+      return
+    }
+    if (mode === 'signup' && password.length < 6) {
+      setLocalNotice({ tone: 'error', text: 'Password must be at least 6 characters.' })
       return
     }
     if (!configured) {
       setLocalNotice({
         tone: 'info',
-        text: 'Supabase environment variables are not configured. Use "Explore Sample Portfolio" below to preview the platform.',
+        text: 'Supabase is not configured in this environment. Use "Explore sample portfolio" below.',
       })
       return
     }
@@ -34,78 +39,61 @@ export function LoginView({ onLogin, onPreview, notice }) {
 
     try {
       if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password })
+        const { error } = await supabase.auth.signUp({ email: email.trim(), password })
         if (error) throw error
         setLocalNotice({
           tone: 'success',
-          text: 'Account created. Check your inbox if confirmation is required, or sign in now.',
+          text: 'Account created. Check your inbox if confirmation is enabled, then sign in.',
         })
         setMode('login')
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (error) throw error
       }
     } catch (err) {
-      setLocalNotice({ tone: 'error', text: err.message })
+      setLocalNotice({ tone: 'error', text: err?.message || 'Authentication failed. Please retry.' })
     } finally {
       setLoading(false)
     }
   }
 
-  const activeNotice = localNotice || (notice ? { tone: 'error', text: notice } : null)
+  const activeNotice = localNotice || (notice ? { tone: notice.tone || 'error', text: notice.text || notice } : null)
+  const tierLabel = telemetry?.tier || '8K'
 
   return (
-    <main className="loginPage">
-      <header className="loginTopbar">
+    <main className="authPage">
+      <header className="authTopbar">
         <BrandMark />
-        <span className="loginTopbar__tag">INDIA · NSE / BSE / AMFI</span>
+        <div className="authTopbar__badges">
+          <span className="spaceBadge">
+            <i className="spaceBadge__dot" aria-hidden="true" />
+            <span>{tierLabel} 3D Space · Live</span>
+          </span>
+        </div>
       </header>
 
-      <div className="loginGrid">
-        <section className="loginHero" aria-labelledby="login-heading">
-          <span className="eyebrow">PRIVATE FINANCIAL COMMAND CENTER</span>
+      <div className="authGrid">
+        <section className="authHero" aria-labelledby="login-heading">
+          <span className="spaceKicker">India · NSE / BSE / AMFI</span>
           <h1 id="login-heading">
-            Every rupee.
+            Your portfolio,
             <br />
-            <em>In its place.</em>
+            in deep-space clarity.
           </h1>
-          <p className="loginHero__lead">
-            An institutional-grade portfolio ledger engineered for clarity—unifying Indian equities,
-            mutual fund SIPs, cost basis, and live valuation telemetry.
+          <p className="authTagline">
+            Track Indian equities, mutual fund SIPs, and TradingView-exact 50 EMA crossover alerts
+            inside a quiet orbital command deck.
           </p>
-
-          <ul className="loginPillars">
-            <li>
-              <TrendingUp size={16} aria-hidden="true" />
-              <div>
-                <strong>Unified Equity &amp; SIP Ledger</strong>
-                <span>Track NSE/BSE shares and AMFI mutual fund schemes in one precision workspace.</span>
-              </div>
-            </li>
-            <li>
-              <ShieldCheck size={16} aria-hidden="true" />
-              <div>
-                <strong>Capital vs. Valuation Telemetry</strong>
-                <span>Every refresh records verified portfolio snapshots with zero fabricated history.</span>
-              </div>
-            </li>
-            <li>
-              <Lock size={16} aria-hidden="true" />
-              <div>
-                <strong>Private Row-Level Security</strong>
-                <span>Your holdings and audit history stay isolated under your authenticated account.</span>
-              </div>
-            </li>
-          </ul>
-
-          <div className="loginSeal" aria-hidden="true">
-            <span className="loginSeal__rupee">₹</span>
-            <span className="loginSeal__meta">LEDGER ALPHA · EST. 2026</span>
-          </div>
         </section>
 
-        <section className="loginCard" aria-label="Sign in to Ledger Alpha">
-          <div className="segmentedTabs" role="tablist" aria-label="Authentication mode">
+        <section className="glassCard authCard" aria-label="Sign in to Ledger Alpha">
+          <div className="glassRim" aria-hidden="true" />
+          <div className="authCard__head">
+            <span className="kicker">Access</span>
+            <h2>Sign in to Ledger Alpha</h2>
+          </div>
+
+          <div className="segmented" role="tablist" aria-label="Authentication mode">
             <button
               type="button"
               role="tab"
@@ -116,7 +104,7 @@ export function LoginView({ onLogin, onPreview, notice }) {
                 setLocalNotice(null)
               }}
             >
-              Sign In
+              Sign in
             </button>
             <button
               type="button"
@@ -128,13 +116,13 @@ export function LoginView({ onLogin, onPreview, notice }) {
                 setLocalNotice(null)
               }}
             >
-              Create Account
+              Create account
             </button>
           </div>
 
-          <form className="loginForm" onSubmit={handleEmailAuth} noValidate>
+          <form className="authForm" onSubmit={handleEmailAuth} noValidate>
             <div className="field">
-              <label htmlFor="login-email">Email address</label>
+              <label htmlFor="login-email">Email</label>
               <input
                 id="login-email"
                 type="email"
@@ -148,7 +136,7 @@ export function LoginView({ onLogin, onPreview, notice }) {
 
             <div className="field">
               <label htmlFor="login-password">Password</label>
-              <div className="passwordInputWrap">
+              <div className="passwordWrap">
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
@@ -170,56 +158,83 @@ export function LoginView({ onLogin, onPreview, notice }) {
               </div>
             </div>
 
-            <button type="submit" className="btn btn--gold btn--full" disabled={loading}>
-              {loading
-                ? 'Authenticating…'
-                : mode === 'login'
-                  ? 'Sign In to Ledger'
-                  : 'Create Ledger Account'}
-              <ArrowRight size={16} aria-hidden="true" />
+            <button type="submit" className="btn btn--primary btn--full" disabled={loading}>
+              <span>
+                {loading
+                  ? 'Signing in…'
+                  : mode === 'login'
+                    ? 'Sign in'
+                    : 'Create account'}
+              </span>
+              <ArrowRight size={15} aria-hidden="true" />
             </button>
           </form>
 
           <div className="divider">
-            <span>OR CONTINUE WITH</span>
+            <span>or</span>
           </div>
 
-          <div className="oauthGroup">
-            <button type="button" className="btn btn--oauth" onClick={() => onLogin('google')}>
-              <img
-                src="https://developers.google.com/identity/images/g-logo.png"
-                alt=""
-                width="18"
-                height="18"
-              />
+          <div className="oauthList">
+            <button type="button" className="btn btn--secondary btn--full" onClick={() => onLogin('google')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.56.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.01-3.1z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4.01 3.1C6.23 6.87 8.88 4.76 12 4.76z"
+                />
+              </svg>
               <span>Continue with Google</span>
             </button>
-            <button type="button" className="btn btn--oauth" onClick={() => onLogin('twitter')}>
-              <span className="xGlyph" aria-hidden="true">
-                𝕏
-              </span>
+            <button type="button" className="btn btn--secondary btn--full" onClick={() => onLogin('twitter')}>
+              <span className="xGlyph" aria-hidden="true">𝕏</span>
               <span>Continue with X</span>
             </button>
           </div>
 
-          <button type="button" className="btn btn--ghost btn--full previewBtn" onClick={onPreview}>
-            <Sparkles size={15} aria-hidden="true" />
-            <span>Explore Sample Portfolio</span>
+          <button type="button" className="btn btn--ghost btn--full previewEntryBtn" onClick={onPreview}>
+            Explore sample portfolio
           </button>
 
           {activeNotice && (
-            <div className={`alert alert--${activeNotice.tone}`} role="status" aria-live="polite">
-              <CircleAlert size={16} aria-hidden="true" />
+            <div className={`banner banner--${activeNotice.tone}`} role="status" aria-live="polite">
+              <CircleAlert size={15} aria-hidden="true" />
               <span>{activeNotice.text}</span>
             </div>
           )}
 
-          <p className="loginTerms">
-            By continuing, you agree to manage your own personal investment records. Sample preview
-            uses illustrative holdings and does not persist changes.
+          <p className="authFootNote">
+            Private row-level security via Supabase. Sample preview stays local and never saves to a database.
           </p>
         </section>
       </div>
+
+      <footer className="authTelemetry" aria-label="Space render telemetry">
+        <div className="authTelemetry__items tnum">
+          <span>
+            Skybox <strong>{telemetry?.skyRes || '8192×4096'}</strong>
+          </span>
+          <i aria-hidden="true" />
+          <span>
+            Accretion <strong>{telemetry?.diskRes || '8192×2048'}</strong>
+          </span>
+          <i aria-hidden="true" />
+          <span>
+            Planet <strong>{telemetry?.planetRes || '4096×2048'}</strong>
+          </span>
+        </div>
+        <span>Schwarzschild GR · WebGL 3D</span>
+      </footer>
     </main>
   )
 }

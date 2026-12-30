@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react'
-import { AlertTriangle, Trash2, X } from 'lucide-react'
+import { AlertTriangle, CircleAlert, Trash2, X } from 'lucide-react'
 import { decimal, holdingValue, rupee } from '../utils/format'
 
 /**
- * Accessible in-app confirmation dialog replacing window.confirm for holding deletion.
+ * Accessible confirmation dialog for holding deletion with explicit error display.
  */
-export function DeleteModal({ holding, deleting, onCancel, onConfirm }) {
+export function DeleteModal({ holding, deleting, error, onCancel, onConfirm }) {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && !deleting) onCancel()
@@ -40,31 +40,37 @@ export function DeleteModal({ holding, deleting, onCancel, onConfirm }) {
         <div className="deleteBadge" aria-hidden="true">
           <AlertTriangle size={20} />
         </div>
-        <span className="eyebrow">REMOVE POSITION</span>
-        <h2 id="delete-modal-title">Delete from ledger?</h2>
-        <p className="deleteCopy">
-          This permanently removes <strong>{holding.name}</strong> from your portfolio ledger.
-          This action cannot be undone.
+        <span className="kicker">Remove position</span>
+        <h2 id="delete-modal-title">Delete holding?</h2>
+        <p className="mutedText">
+          This permanently removes <strong>{holding.name}</strong> from your ledger.
         </p>
 
-        <div className="deleteMeta">
+        {error && (
+          <div className="banner banner--error" role="alert">
+            <CircleAlert size={15} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="modalSummary tnum">
           <div>
             <span>Symbol</span>
-            <code>{holding.symbol}</code>
+            <strong>{holding.symbol}</strong>
           </div>
           <div>
             <span>Units</span>
             <strong>{decimal(holding.units)}</strong>
           </div>
           <div>
-            <span>Current value</span>
+            <span>Value</span>
             <strong>{rupee(holdingValue(holding))}</strong>
           </div>
         </div>
 
         <div className="modalActions">
           <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={deleting}>
-            Keep holding
+            Cancel
           </button>
           <button
             type="button"
@@ -73,7 +79,7 @@ export function DeleteModal({ holding, deleting, onCancel, onConfirm }) {
             disabled={deleting}
           >
             <Trash2 size={15} />
-            <span>{deleting ? 'Removing…' : 'Remove holding'}</span>
+            <span>{deleting ? 'Removing…' : 'Delete'}</span>
           </button>
         </div>
       </div>

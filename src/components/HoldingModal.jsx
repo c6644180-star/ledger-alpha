@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { Check, Loader2, RefreshCw, Search, X } from 'lucide-react'
+import { Check, CircleAlert, Loader2, RefreshCw, Search, X } from 'lucide-react'
 import { isAmfiCode, rupee } from '../utils/format'
+import { parseHttpError } from '../utils/holdings'
 
 /**
- * Accessible Add/Edit Holding modal with optional live exchange/AMFI lookup
- * and real-time invested vs. valuation calculation preview.
+ * Accessible Add/Edit Holding modal with live Yahoo/AMFI lookup,
+ * explicit error handling, and rollback-safe async save support.
  */
 export function HoldingModal({ initial, onClose, onSave }) {
   const [h, setH] = useState({
@@ -19,17 +20,19 @@ export function HoldingModal({ initial, onClose, onSave }) {
   })
   const [lookupQuery, setLookupQuery] = useState('')
   const [lookupResults, setLookupResults] = useState([])
-  const [lookupStatus, setLookupStatus] = useState('')
+  const [lookupStatus, setLookupStatus] = useState({ tone: 'info', text: '' })
   const [searching, setSearching] = useState(false)
   const [fetchingPrice, setFetchingPrice] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && !saving) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [onClose, saving])
 
   const update = (k, v) => setH((x) => ({ ...x, [k]: v }))
 
@@ -37,29 +40,89 @@ export function HoldingModal({ initial, onClose, onSave }) {
     const q = lookupQuery.trim()
     if (!q) return
     setSearching(true)
-    setLookupStatus('')
+    setLookupStatus({ tone: 'info', text: '' })
     try {
       if (h.type === 'stock') {
         const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`)
+        if (!r.ok) {
+          const msg = await parseHttpError(r, 'Exchange search failed')
+          throw new Error(msg)
+        }
         const d = await r.json()
         const found = (d.results || []).slice(0, 8)
         setLookupResults(found)
-        if (!found.length) setLookupStatus('No matching NSE/BSE tickers found.')
+        if (!found.length) {
+          setLookupStatus({ tone: 'info', text: 'No matching NSE/BSE tickers found.' })
+        }
       } else {
         const r = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`)
+        if (!r.ok) {
+          const msg = await parseHttpError(r, 'AMFI search failed')
+          throw new Error(msg)
+        }
         const d = await r.json()
-        const found = (Array.isArray(d) ? d : []).slice(0, 8).map((x) => ({
+        const found = (Array.isArray(d) ? d : []).slice(0, 10).map((x) => ({
           name: x.schemeName,
           symbol: String(x.schemeCode),
           type: 'fund',
         }))
         setLookupResults(found)
-        if (!found.length) setLookupStatus('No matching AMFI schemes found.')
+        if (!found.length) {
+          setLookupStatus({ tone: 'info', text: 'No matching AMFI schemes found.' })
+        }
       }
-    } catch {
-      setLookupStatus('Market search unavailable right now.')
+    } catch (err) {
+      setLookupStatus({ tone: 'error', text: err?.message || 'Market search unavailable right now.' })
     } finally {
       setSearching(false)
+    }
+  }
+
+  const fetchQuoteFor = async (sym = h.symbol, type = h.type) => {
+    const cleanSym = String(sym || '').trim()
+    if (!cleanSym) return
+    setFetchingPrice(true)
+    setLookupStatus({ tone: 'info', text: '' })
+    try {
+      if (type === 'stock') {
+        const r = await fetch(`/api/quote?symbol=${encodeURIComponent(cleanSym)}`)
+        if (!r.ok) {
+          const msg = await parseHttpError(r, 'Quote lookup failed')
+          throw new Error(msg)
+        }
+        const d = await r.json()
+        const price = Number(d?.price)
+        if (Number.isFinite(price) && price > 0) {
+          update('current_price', String(price))
+        } else {
+          setLookupStatus({ tone: 'error', text: 'No live NSE/BSE quote returned for this symbol.' })
+        }
+      } else if (isAmfiCode(cleanSym)) {
+        const r = await fetch(`https://api.mfapi.in/mf/${encodeURIComponent(cleanSym)}/latest`)
+        if (!r.ok) {
+          const msg = await parseHttpError(r, 'AMFI NAV lookup failed')
+          throw new Error(msg)
+        }
+        const d = await r.json()
+        const nav = Number(d?.data?.[0]?.nav)
+        if (Number.isFinite(nav) && nav > 0) {
+          update('current_price', String(nav))
+        } else {
+          setLookupStatus({ tone: 'error', text: 'No AMFI NAV found for this scheme code.' })
+        }
+      } else {
+        setLookupStatus({
+          tone: 'info',
+          text: 'Use Quick lookup above to pick the exact AMFI scheme code, or enter NAV manually.',
+        })
+      }
+    } catch (err) {
+      setLookupStatus({
+        tone: 'error',
+        text: err?.message || 'Quote lookup failed. You can enter the price manually.',
+      })
+    } finally {
+      setFetchingPrice(false)
     }
   }
 
@@ -75,39 +138,6 @@ export function HoldingModal({ initial, onClose, onSave }) {
     await fetchQuoteFor(item.symbol, item.type)
   }
 
-  const fetchQuoteFor = async (sym = h.symbol, type = h.type) => {
-    const cleanSym = String(sym || '').trim()
-    if (!cleanSym) return
-    setFetchingPrice(true)
-    setLookupStatus('')
-    try {
-      if (type === 'stock') {
-        const r = await fetch(`/api/quote?symbol=${encodeURIComponent(cleanSym)}`)
-        const d = await r.json()
-        if (d.price) {
-          update('current_price', String(Number(d.price)))
-        } else {
-          setLookupStatus('No live NSE/BSE quote returned for this symbol.')
-        }
-      } else if (isAmfiCode(cleanSym)) {
-        const r = await fetch(`https://api.mfapi.in/mf/${encodeURIComponent(cleanSym)}/latest`)
-        const d = await r.json()
-        const nav = Number(d?.data?.[0]?.nav)
-        if (nav) {
-          update('current_price', String(nav))
-        } else {
-          setLookupStatus('No AMFI NAV found for this scheme code.')
-        }
-      } else {
-        setLookupStatus('Enter a numeric AMFI scheme code or use Search to auto-fill NAV.')
-      }
-    } catch {
-      setLookupStatus('Quote lookup failed. You can enter the price manually.')
-    } finally {
-      setFetchingPrice(false)
-    }
-  }
-
   const unitsNum = Number(h.units) || 0
   const costNum = Number(h.avg_cost) || 0
   const priceNum = Number(h.current_price) || 0
@@ -116,6 +146,46 @@ export function HoldingModal({ initial, onClose, onSave }) {
   const pnl = currentTotal - investedTotal
   const pnlPct = investedTotal > 0 ? (pnl / investedTotal) * 100 : 0
 
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setSaveError('')
+    const name = String(h.name || '').trim()
+    const symbol = String(h.symbol || '').trim().toUpperCase()
+    if (!name || !symbol) {
+      setSaveError('Instrument name and symbol are required.')
+      return
+    }
+    if (!Number.isFinite(Number(h.units)) || Number(h.units) <= 0) {
+      setSaveError('Units / quantity must be greater than zero.')
+      return
+    }
+    if (!Number.isFinite(Number(h.current_price)) || Number(h.current_price) <= 0) {
+      setSaveError('Current price / NAV must be greater than zero.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const result = await onSave({
+        ...h,
+        name,
+        symbol,
+        units: Number(h.units),
+        avg_cost: Number(h.avg_cost) || 0,
+        current_price: Number(h.current_price),
+        buy_date: h.buy_date || null,
+        updated_at: new Date().toISOString(),
+      })
+      if (result && result.ok === false) {
+        setSaveError(result.error || 'Could not save holding. Changes were rolled back.')
+      }
+    } catch (err) {
+      setSaveError(err?.message || 'Could not save holding. Changes were rolled back.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div
       className="modalBackdrop"
@@ -123,31 +193,29 @@ export function HoldingModal({ initial, onClose, onSave }) {
       aria-modal="true"
       aria-labelledby="holding-modal-title"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget && !saving) onClose()
       }}
     >
-      <form
-        className="modalCard"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSave({
-            ...h,
-            name: h.name.trim(),
-            symbol: h.symbol.trim().toUpperCase(),
-            units: Number(h.units),
-            avg_cost: Number(h.avg_cost),
-            current_price: Number(h.current_price),
-            buy_date: h.buy_date || null,
-            updated_at: new Date().toISOString(),
-          })
-        }}
-      >
-        <button type="button" className="iconBtn modalClose" aria-label="Close modal" onClick={onClose}>
+      <form className="modalCard" onSubmit={handleSubmit}>
+        <button
+          type="button"
+          className="iconBtn modalClose"
+          aria-label="Close modal"
+          disabled={saving}
+          onClick={onClose}
+        >
           <X size={18} />
         </button>
 
-        <span className="eyebrow">{h.id ? 'EDIT HOLDING' : 'NEW HOLDING'}</span>
-        <h2 id="holding-modal-title">{h.id ? 'Update position' : 'Add to ledger'}</h2>
+        <span className="kicker">{h.id ? 'Edit position' : 'New position'}</span>
+        <h2 id="holding-modal-title">{h.id ? 'Update holding' : 'Add holding'}</h2>
+
+        {saveError && (
+          <div className="banner banner--error" role="alert">
+            <CircleAlert size={15} aria-hidden="true" />
+            <span>{saveError}</span>
+          </div>
+        )}
 
         {!h.id && (
           <div className="modalLookup">
@@ -156,7 +224,7 @@ export function HoldingModal({ initial, onClose, onSave }) {
               <input
                 type="text"
                 aria-label="Quick market lookup"
-                placeholder={`Quick lookup ${h.type === 'stock' ? 'NSE/BSE ticker…' : 'AMFI fund scheme…'}`}
+                placeholder={`Search ${h.type === 'stock' ? 'NSE/BSE ticker…' : 'AMFI mutual fund…'}`}
                 value={lookupQuery}
                 onChange={(e) => setLookupQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -176,21 +244,27 @@ export function HoldingModal({ initial, onClose, onSave }) {
               </button>
             </div>
             {lookupResults.length > 0 && (
-              <div className="modalLookup__results" role="listbox" aria-label="Search suggestions">
+              <div className="matchList matchList--compact" role="listbox" aria-label="Search suggestions">
                 {lookupResults.map((item) => (
                   <button
                     type="button"
                     key={`${item.type}-${item.symbol}`}
-                    className="modalLookup__item"
+                    className="matchOption"
                     onClick={() => pickLookupResult(item)}
                   >
-                    <span>{item.name}</span>
-                    <code>{item.symbol}</code>
+                    <div className="matchOption__info">
+                      <strong>{item.name}</strong>
+                      <span className="tnum">{item.symbol}</span>
+                    </div>
                   </button>
                 ))}
               </div>
             )}
-            {lookupStatus && <p className="modalLookup__status">{lookupStatus}</p>}
+            {lookupStatus.text && (
+              <p className={`modalLookup__status ${lookupStatus.tone === 'error' ? 'down' : ''}`}>
+                {lookupStatus.text}
+              </p>
+            )}
           </div>
         )}
 
@@ -203,7 +277,7 @@ export function HoldingModal({ initial, onClose, onSave }) {
               onChange={(e) => {
                 update('type', e.target.value)
                 setLookupResults([])
-                setLookupStatus('')
+                setLookupStatus({ tone: 'info', text: '' })
               }}
             >
               <option value="stock">Stock (NSE / BSE)</option>
@@ -306,20 +380,20 @@ export function HoldingModal({ initial, onClose, onSave }) {
         </div>
 
         {(investedTotal > 0 || currentTotal > 0) && (
-          <div className="modalSummary" aria-live="polite">
+          <div className="modalSummary tnum" aria-live="polite">
             <div>
               <span>Invested</span>
               <strong>{rupee(investedTotal)}</strong>
             </div>
             <div>
-              <span>Valuation</span>
+              <span>Value</span>
               <strong>{rupee(currentTotal)}</strong>
             </div>
             <div>
-              <span>Unrealized P&amp;L</span>
+              <span>P&amp;L</span>
               <strong className={pnl >= 0 ? 'up' : 'down'}>
-                {pnl >= 0 ? '+' : ''}
-                {rupee(pnl)} ({pnlPct >= 0 ? '+' : ''}
+                {pnl >= 0 ? '+' : '-'}
+                {rupee(Math.abs(pnl))} ({pnlPct >= 0 ? '+' : ''}
                 {pnlPct.toFixed(2)}%)
               </strong>
             </div>
@@ -327,12 +401,12 @@ export function HoldingModal({ initial, onClose, onSave }) {
         )}
 
         <div className="modalActions">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>
+          <button type="button" className="btn btn--ghost" disabled={saving} onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn--gold" type="submit">
-            <span>{h.id ? 'Save changes' : 'Add holding'}</span>
-            <Check size={16} />
+          <button className="btn btn--primary" type="submit" disabled={saving}>
+            <span>{saving ? 'Saving…' : h.id ? 'Save changes' : 'Add holding'}</span>
+            {saving ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
           </button>
         </div>
       </form>
